@@ -127,7 +127,7 @@ sonaraim-b2b/
 ├── tests/
 │   ├── b2b_test.rs              # Core consent, config, and fallback unit tests
 │   ├── milestone3_test.rs       # CRM and HTTP API integration tests
-│   ├── milestone6_b2b_test.rs   # Redis rate limiting & JSONL persistence tests
+│   ├── milestone6_b2b_test.rs   # Valkey rate limiting & JSONL persistence tests
 │   └── milestone12_b2b_test.rs  # WhatsApp E.164 normalization & rotation tests
 ├── Cargo.toml                   # Rust crate manifest (Apache-2.0)
 ├── CODE_OF_CONDUCT.md           # Contributor Covenant v2.1

@@ -26,7 +26,6 @@ codex.md
 .github/copilot-instructions.md
 .github/copilot*.md
 .copilot/
-.kiro/
 .claude/
 .cursor/
 .windsurf/
