@@ -28,7 +28,7 @@ All runtime settings in `sonaraim-b2b` are explicitly loaded from process enviro
 | `B2B_BOOTSTRAP_TENANT_DID` | `String` | No | Pre-provisioned bootstrap tenant DID for initial bootstrapping. | `did:web:demo.sonaraim.org` |
 | `B2B_BOOTSTRAP_API_KEY` | `String` | No | Pre-provisioned API key for the bootstrap tenant. | `sec_bootstrap_key_1234` |
 | `B2B_KMS_MASTER_KEY` | `String` | No | Admin master key for `POST /v1/tenants` (`X-Sonaraim-Admin-Key`) and HMAC signing-secret derivation. | `master-admin-key-secret` |
-| `B2B_REDIS_URL` / `REDIS_URL` | `String` | No | Redis connection URL for distributed promotional rate limiting. | `redis://:secret@redis:6379/1` |
+| `B2B_VALKEY_URL` / `VALKEY_URL` | `String` | No | Valkey connection URL for distributed promotional rate limiting (legacy `B2B_REDIS_URL` / `REDIS_URL` still accepted). | `valkey://:secret@valkey:6379/1` |
 | `B2B_PROMO_WINDOW_SECS` | `u64` | No | Rate-limit window length in seconds (default `1`). | `1` |
 
 > Test-only: `B2B_TEST_NOW_OFFSET_SECS` (integer seconds, default `0`) shifts

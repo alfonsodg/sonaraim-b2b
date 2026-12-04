@@ -6,7 +6,7 @@ use sonaraim_b2b::billing::SaasPlanTier;
 use sonaraim_b2b::config::B2bConfig;
 use sonaraim_b2b::http_api::{B2bState, start_test_server};
 use sonaraim_b2b::outbound_dispatcher::{post_json_with_timeout, start_ai_stream_listener};
-use sonaraim_b2b::persistence::{check_redis_rate_limit, load_snapshot, save_snapshot};
+use sonaraim_b2b::persistence::{check_valkey_rate_limit, load_snapshot, save_snapshot};
 use sonaraim_b2b::webhooks::compute_webhook_signature;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -159,7 +159,7 @@ fn dynamic_tenant_provisioning_and_durable_jsonl_snapshot_persistence_work() {
 #[test]
 fn redis_resp_rate_limiter_enforces_promotional_rps_over_tcp() {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind mock redis");
-    let redis_addr = listener.local_addr().expect("local addr").to_string();
+    let valkey_addr = listener.local_addr().expect("local addr").to_string();
 
     thread::spawn(move || {
         let mut count = 0u64;
@@ -172,17 +172,17 @@ fn redis_resp_rate_limiter_enforces_promotional_rps_over_tcp() {
         }
     });
 
-    let redis_url = format!("redis://{redis_addr}/0");
+    let valkey_url = format!("valkey://{valkey_addr}/0");
     assert_eq!(
-        check_redis_rate_limit(&redis_url, "b2b:promo:did:web:acme.example.com", 2),
+        check_valkey_rate_limit(&valkey_url, "b2b:promo:did:web:acme.example.com", 2),
         Some(true)
     );
     assert_eq!(
-        check_redis_rate_limit(&redis_url, "b2b:promo:did:web:acme.example.com", 2),
+        check_valkey_rate_limit(&valkey_url, "b2b:promo:did:web:acme.example.com", 2),
         Some(true)
     );
     assert_eq!(
-        check_redis_rate_limit(&redis_url, "b2b:promo:did:web:acme.example.com", 2),
+        check_valkey_rate_limit(&valkey_url, "b2b:promo:did:web:acme.example.com", 2),
         Some(false)
     );
 

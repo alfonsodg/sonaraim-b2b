@@ -5,7 +5,7 @@ use crate::billing::SaasPlanTier;
 use crate::consent::{ConsentError, ConsentGate, ConsentToken, MessageCategory};
 use crate::http_api::B2bState;
 use crate::rate_limit::{
-    check_redis_rate_limit_with_window, promo_window_secs, test_now_offset_secs,
+    check_valkey_rate_limit_with_window, promo_window_secs, test_now_offset_secs,
 };
 use crate::webhooks::{HttpRequest, json_str, json_u64};
 use std::fs;
@@ -236,7 +236,7 @@ fn load_snapshot_str(state: &mut B2bState, content: &str) -> io::Result<()> {
 }
 
 /// Persists [`B2bState`] to its configured `storage_path` if one is set.
-pub use crate::rate_limit::{check_redis_rate_limit, last_redis_rate_limit_error};
+pub use crate::rate_limit::{check_valkey_rate_limit, last_valkey_rate_limit_error};
 
 pub fn persist_if_configured(state: &B2bState) {
     if let Some(ref path) = state.storage_path {
@@ -308,7 +308,7 @@ pub fn handle_register_tenant(
     )
 }
 
-/// Executes a Redis RESP `INCR` + `EXPIRE` fixed-window check over TCP.
+/// Executes a Valkey RESP `INCR` + `EXPIRE` fixed-window check over TCP.
 /// Enforces promotional rate limits and `ConsentGate` token validation for a tenant dispatch.
 pub(crate) fn authorize_promo(
     guard: &mut B2bState,
@@ -324,10 +324,10 @@ pub(crate) fn authorize_promo(
         .unwrap_or(0)
         .saturating_add(test_now_offset_secs());
     let window_key = format!("b2b:promo:{tenant_did}:{w}", w = now_secs / window_secs);
-    let redis_ok = guard
-        .redis_url
+    let valkey_ok = guard
+        .valkey_url
         .as_deref()
-        .and_then(|u| check_redis_rate_limit_with_window(u, &window_key, limit, window_secs));
+        .and_then(|u| check_valkey_rate_limit_with_window(u, &window_key, limit, window_secs));
     if let Some(tenant) = guard.tenants.get_mut(tenant_did) {
         if tenant.promo_window_start != now_secs / window_secs {
             tenant.promo_window_start = now_secs / window_secs;
@@ -335,7 +335,7 @@ pub(crate) fn authorize_promo(
         }
         tenant.promo_window_count = tenant.promo_window_count.saturating_add(1);
         tenant.promo_requests = tenant.promo_requests.saturating_add(1);
-        if redis_ok == Some(false) || tenant.promo_window_count > limit {
+        if valkey_ok == Some(false) || tenant.promo_window_count > limit {
             return Some((
                 429,
                 "Too Many Requests",

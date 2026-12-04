@@ -1,4 +1,4 @@
-//! Fixed-window promotional rate limiter over Redis RESP with an
+//! Fixed-window promotional rate limiter over Valkey RESP with an
 //! observable error slot, plus the configured window helpers.
 
 use std::io::{Read, Write};
@@ -8,25 +8,25 @@ use std::time::Duration;
 /// Returns `Some(count <= limit)` on success, recording failures for operators.
 ///
 /// The counter key carries a TTL of `window_secs` seconds set via `EXPIRE`
-/// (see [`check_redis_rate_limit_with_window`]) so the fixed window resets in
+/// (see [`check_valkey_rate_limit_with_window`]) so the fixed window resets in
 /// real time instead of accumulating forever. On any I/O or RESP error the
-/// failure is recorded (retrievable via [`last_redis_rate_limit_error`]) and
+/// failure is recorded (retrievable via [`last_valkey_rate_limit_error`]) and
 /// `None` is returned so callers can fail open while remaining observable.
-pub fn check_redis_rate_limit(redis_url: &str, key: &str, limit: u64) -> Option<bool> {
-    check_redis_rate_limit_with_window(redis_url, key, limit, 1)
+pub fn check_valkey_rate_limit(valkey_url: &str, key: &str, limit: u64) -> Option<bool> {
+    check_valkey_rate_limit_with_window(valkey_url, key, limit, 1)
 }
 
-/// Records the most recent Redis rate-limiter failure for operator visibility.
-static REDIS_RATE_LIMIT_ERROR: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+/// Records the most recent Valkey rate-limiter failure for operator visibility.
+static VALKEY_RATE_LIMIT_ERROR: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
-/// Returns and clears the last recorded Redis rate-limiter error, if any.
-pub fn last_redis_rate_limit_error() -> Option<String> {
-    REDIS_RATE_LIMIT_ERROR.lock().ok()?.take()
+/// Returns and clears the last recorded Valkey rate-limiter error, if any.
+pub fn last_valkey_rate_limit_error() -> Option<String> {
+    VALKEY_RATE_LIMIT_ERROR.lock().ok()?.take()
 }
 
-/// Records a Redis rate-limiter failure message for operator visibility.
-fn record_redis_rate_limit_error(message: String) {
-    if let Ok(mut slot) = REDIS_RATE_LIMIT_ERROR.lock() {
+/// Records a Valkey rate-limiter failure message for operator visibility.
+fn record_valkey_rate_limit_error(message: String) {
+    if let Ok(mut slot) = VALKEY_RATE_LIMIT_ERROR.lock() {
         *slot = Some(message);
     }
     eprintln!(
@@ -34,26 +34,27 @@ fn record_redis_rate_limit_error(message: String) {
     );
 }
 
-/// Executes a Redis RESP `INCR` + `EXPIRE key window_secs` fixed-window check.
-pub fn check_redis_rate_limit_with_window(
-    redis_url: &str,
+/// Executes a Valkey RESP `INCR` + `EXPIRE key window_secs` fixed-window check.
+pub fn check_valkey_rate_limit_with_window(
+    valkey_url: &str,
     key: &str,
     limit: u64,
     window_secs: u64,
 ) -> Option<bool> {
-    let outcome = check_redis_once(redis_url, key, limit, window_secs.max(1));
+    let outcome = check_valkey_once(valkey_url, key, limit, window_secs.max(1));
     if outcome.is_none() {
-        record_redis_rate_limit_error(format!("redis_unavailable key={key}"));
+        record_valkey_rate_limit_error(format!("valkey_unavailable key={key}"));
     }
     outcome
 }
 
-/// Single-attempt `INCR` + `EXPIRE` round trip against a `redis://` endpoint.
-fn check_redis_once(redis_url: &str, key: &str, limit: u64, window_secs: u64) -> Option<bool> {
-    let stripped = redis_url
-        .trim()
-        .strip_prefix("redis://")
-        .unwrap_or(redis_url.trim());
+/// Single-attempt `INCR` + `EXPIRE` round trip against a `valkey://` endpoint.
+fn check_valkey_once(valkey_url: &str, key: &str, limit: u64, window_secs: u64) -> Option<bool> {
+    let trimmed = valkey_url.trim();
+    let stripped = trimmed
+        .strip_prefix("valkey://")
+        .or_else(|| trimmed.strip_prefix("redis://"))
+        .unwrap_or(trimmed);
     let host_port = stripped.split('/').next()?;
     let addr: SocketAddr = host_port.to_socket_addrs().ok()?.next()?;
     let mut stream = TcpStream::connect_timeout(&addr, Duration::from_millis(150)).ok()?;

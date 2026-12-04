@@ -87,8 +87,8 @@ pub struct B2bState {
     pub storage_path: Option<String>,
     /// Optional admin master key for `POST /v1/tenants` provisioning.
     pub admin_key: Option<String>,
-    /// Optional Redis URL for distributed promotional rate limiting.
-    pub redis_url: Option<String>,
+    /// Optional Valkey URL for distributed promotional rate limiting.
+    pub valkey_url: Option<String>,
     /// Optional async delivery queue (durable jobs + dead-letter) shared by
     /// the live routes. `None` until [`crate::delivery_wiring::enable_delivery_queue`].
     /// Held behind `Arc<Mutex<..>>` so the background drain worker and the
@@ -119,8 +119,10 @@ impl B2bState {
                 .unwrap_or_else(|| "sonaraim-default".to_string()),
             storage_path: None,
             admin_key: std::env::var("B2B_KMS_MASTER_KEY").ok(),
-            redis_url: std::env::var("REDIS_URL")
+            valkey_url: std::env::var("VALKEY_URL")
                 .ok()
+                .or_else(|| std::env::var("B2B_VALKEY_URL").ok())
+                .or_else(|| std::env::var("REDIS_URL").ok())
                 .or_else(|| std::env::var("B2B_REDIS_URL").ok()),
             delivery_queue: None,
         }
@@ -137,9 +139,9 @@ impl B2bState {
         let _ = crate::persistence::load_snapshot(self, path);
     }
 
-    /// Configures the Redis connection URL for promotional rate limiting.
-    pub fn set_redis_url(&mut self, url: &str) {
-        self.redis_url = Some(url.to_string());
+    /// Configures the Valkey connection URL for promotional rate limiting.
+    pub fn set_valkey_url(&mut self, url: &str) {
+        self.valkey_url = Some(url.to_string());
     }
 
     /// Configures the pluggable AI inference backend URL and model name.
