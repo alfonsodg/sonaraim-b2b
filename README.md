@@ -12,6 +12,18 @@
 
 ---
 
+## 🧭 What this service does
+
+- **Does**: receive enterprise messages and declarative cards, verify the cryptographic consent gate before any promotional send, sign cards with the tenant key, translate Meta WhatsApp Cloud API payloads, dispatch to the node relay, fall back to signed Instant Clip links for un-onboarded recipients, and deliver CRM webhooks.
+- **Does not**: hold user keys, read personal chats, or relay messages itself. It terminates only the business side and hands ciphertext to the node.
+- **Talks to**: `sonaraim-node` (dispatch), its tenants and CRMs (REST + signed webhooks), Valkey (promotional rate limiting), and its own JSONL snapshot store.
+
+**Ecosystem**: [Coordinator `alfonsodg/sonaraim`](https://github.com/alfonsodg/sonaraim) · [`sonaraim-protocol`](https://github.com/alfonsodg/sonaraim-protocol) · [`sonaraim-node`](https://github.com/alfonsodg/sonaraim-node) · [`sonaraim-b2b`](https://github.com/alfonsodg/sonaraim-b2b) · [`sonaraim-admin`](https://github.com/alfonsodg/sonaraim-admin) · [`sonaraim-app`](https://github.com/alfonsodg/sonaraim-app)
+**Live endpoint**: [`https://b2bsonar.apulab.info`](https://b2bsonar.apulab.info/health) (`/health`, `/metrics`).
+**Docs**: [docs/API.md](docs/API.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/CONFIGURATION.md](docs/CONFIGURATION.md)
+
+---
+
 ## ⚡ Key Capabilities
 
 - **Enterprise E2EE Termination Bridge (`src/http_api.rs`, `src/routes.rs`)**: Terminates organization MLS 1.0 sessions and bridges encrypted communications into clean REST/gRPC events for internal CRMs and bots.
