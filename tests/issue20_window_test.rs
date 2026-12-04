@@ -5,7 +5,7 @@
 use sonaraim_b2b::billing::SaasPlanTier;
 use sonaraim_b2b::config::B2bConfig;
 use sonaraim_b2b::http_api::{B2bState, start_test_server};
-use sonaraim_b2b::persistence::{check_redis_rate_limit, last_redis_rate_limit_error};
+use sonaraim_b2b::persistence::{check_valkey_rate_limit, last_valkey_rate_limit_error};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::thread;
@@ -50,7 +50,7 @@ fn send_promo(addr: &str, auth_key: &str, recipient: &str, sig: &str) -> (u16, S
 fn redis_rate_limit_enforces_fixed_window_and_resets() {
     // Mock Redis speaking minimal RESP with TTL-tracked keys.
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind mock redis");
-    let redis_addr = listener.local_addr().expect("addr").to_string();
+    let valkey_addr = listener.local_addr().expect("addr").to_string();
     thread::spawn(move || {
         use std::collections::HashMap;
         let mut counts: HashMap<String, u64> = HashMap::new();
@@ -84,26 +84,26 @@ fn redis_rate_limit_enforces_fixed_window_and_resets() {
         }
     });
 
-    let redis_url = format!("redis://{redis_addr}/0");
+    let valkey_url = format!("valkey://{valkey_addr}/0");
     let key = "b2b:promo:window-test-tenant";
     // limit 2: first two pass
-    assert_eq!(check_redis_rate_limit(&redis_url, key, 2), Some(true));
-    assert_eq!(check_redis_rate_limit(&redis_url, key, 2), Some(true));
+    assert_eq!(check_valkey_rate_limit(&valkey_url, key, 2), Some(true));
+    assert_eq!(check_valkey_rate_limit(&valkey_url, key, 2), Some(true));
     // third exhausts
-    assert_eq!(check_redis_rate_limit(&redis_url, key, 2), Some(false));
+    assert_eq!(check_valkey_rate_limit(&valkey_url, key, 2), Some(false));
     // A TTL-tracked window means a different window/key passes again.
     assert_eq!(
-        check_redis_rate_limit(&redis_url, "b2b:promo:other-window", 2),
+        check_valkey_rate_limit(&valkey_url, "b2b:promo:other-window", 2),
         Some(true)
     );
 }
 
 #[test]
 fn redis_connection_error_is_visible_not_silent() {
-    last_redis_rate_limit_error(); // drain
-    let res = check_redis_rate_limit("redis://127.0.0.1:9/0", "b2b:promo:x", 5);
+    last_valkey_rate_limit_error(); // drain
+    let res = check_valkey_rate_limit("valkey://127.0.0.1:9/0", "b2b:promo:x", 5);
     assert_eq!(res, None);
-    let err = last_redis_rate_limit_error().expect("error must be recorded");
+    let err = last_valkey_rate_limit_error().expect("error must be recorded");
     assert!(!err.trim().is_empty());
 }
 
@@ -116,7 +116,7 @@ fn in_memory_fallback_exhausts_then_resets_after_window() {
     let mut cfg = sample_config(2);
     let mut state = B2bState::new(cfg.clone());
     let _ = &mut cfg;
-    state.redis_url = None;
+    state.valkey_url = None;
     state.register_tenant(
         "did:web:promo.example.com",
         "sk_promo_1",
