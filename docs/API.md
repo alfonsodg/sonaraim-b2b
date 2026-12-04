@@ -396,7 +396,8 @@ from the pluggable HTTP backend (`B2B_AI_BACKEND_URL`, `B2B_AI_MODEL`).
   Re-saving a restored state is idempotent (stored hashes are written back verbatim).
   Pre-hashing legacy snapshots (cleartext `api_key`, no checksum) migrate on first
   load with a logged count; truncated files still fail closed.
-- **`rate_limit`**: Fixed-window promotional limiter (`INCR` + `EXPIRE`) with visible Redis errors.
+- **`rate_limit`**: Fixed-window promotional limiter (`INCR` + `EXPIRE`) on Valkey, with visible Valkey errors
+  (legacy `REDIS_URL` / `B2B_REDIS_URL` aliases are still accepted).
 - **`delivery_queue::DeliveryQueue`**: Durable async delivery backlog with backoff and dead-letter file.
 - **`delivery_wiring`**: Live-route wiring - durable enqueue, exactly-once fast-path confirmation, background drain worker.
 - **`snapshot_migrate`**: First-load migration of pre-hashing legacy snapshots into the hashed format.
